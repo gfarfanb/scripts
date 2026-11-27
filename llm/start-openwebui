@@ -34,14 +34,7 @@ Usage: $(basename $0) [<option>]*
 Option:
     -b: Backup Open WebUI
     -a: Restore backup for Open WebUI
-    -e: Execute a container
-    -k: Kill a container
-    -t: Open the terminal for a containers
-    -l: Show the logs for a containers
-    -s: Stop all containers
-    -r: Remove all containers
-    -u: Update containers
-    -h: Displays this help message
+$$_default_usage_desc_options
 EOF
     exit 0
 }
@@ -79,16 +72,14 @@ _docker_compose() {
         docker compose -f $OPEN_WEBUI_COMPOSE_FILE $*
 }
 
-_start_openwebui() {
-    local _update_flag=${1:-}
-
+_start_compose() {
     _start_ollama
 
     _docker_compose up
 
     _wait_until_healthy open-webui-$OPEN_WEBUI_ENV
 
-    if [ $_update_flag -eq 1 ]; then
+    if [ $_update_at_start_flag -eq 1 ]; then
         _update_container open-webui-$OPEN_WEBUI_ENV
         _update_container docling-serve-$OPEN_WEBUI_ENV
         _update_container searxng
@@ -163,9 +154,9 @@ _restore_openwebui() {
     _completed
 }
 
-_update_flag=0
+_default_get_opts $@
 
-while getopts "baektlsruh" opt; do
+while getopts "ba" opt; do
     case "$opt" in
         b)
             _backup_openwebui
@@ -173,31 +164,7 @@ while getopts "baektlsruh" opt; do
         a)
             _restore_openwebui
             ;;
-        e)
-            _run_compose_service
-            ;;
-        k)
-            _stop_compose_service
-            ;;
-        t)
-            _terminal_compose_service
-            ;;
-        l)
-            _logs_compose_service
-            ;;
-        s)
-            _stop_compose
-            ;;
-        r)
-            _remove_compose
-            ;;
-        u)
-            _update_flag=1
-            ;;
-        h)
-            __usage_page
-            ;;
     esac
 done
 
-_start_openwebui $_update_flag
+_start_compose

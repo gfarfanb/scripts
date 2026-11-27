@@ -3,6 +3,7 @@ services:
   plantuml-mcp:
     build: .
     image: plantuml-mcp:1.0.0
+    container_name: plantuml-mcp
     ports:
       - '12423:12423'
     restart: unless-stopped

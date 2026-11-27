@@ -5,15 +5,42 @@
 #
 # Usage in script:
 #   . $SCRIPTS_HOME/dev/.libs/docker-fn
-#   _default_compose_service_index=<n>             # Set to change default service index
-#   _default_compose_service_name=<service_name>   # Set to change default service name
-#   _docker_wait_secs=<n>                          # Set to change default waiting time in seconds
-#   _docker_wait_tries=<n>                         # Set to change default waiting tries
+#   _default_main_service=<main_service>               # Set to change default main service
+#   _default_compose_config_home=<config_home>         # Set to change default config home
+#   _default_compose_config_file=<config_file>         # Set to change default config file
+#   _default_compose_service_index=<n>                 # Set to change default service index
+#   _default_compose_service_name=<service_name>       # Set to change default service name
+#   _default_compose_service_port=<service_port>       # Set to change default service port
+#   _default_compose_up_options=<up_options>           # Set to change default docker compose up options
+#   _default_compose_up_services+=(<service_name>)     # Add docker compose up services
+#   _docker_wait_secs=<n>                              # Set to change default waiting time in seconds
+#   _docker_wait_tries=<n>                             # Set to change default waiting tries
 
+: "${_default_main_service:=}"
+: "${_default_compose_config_home:=.}"
+: "${_default_compose_config_file:=docker-compose.yml}"
 : "${_default_compose_service_index:=-1}"
 : "${_default_compose_service_name:=}"
+: "${_default_compose_service_port:=[0-9]+}"
+: "${_default_compose_up_options:=--build --force-recreate}"
 : "${_docker_wait_secs:=5}"
 : "${_docker_wait_tries:=24}"
+
+_default_compose_up_services=()
+
+_default_usage_desc_options=$( cat << EOF
+    -i: Execute a container
+    -k: Kill a container
+    -t: Open the terminal for a containers
+    -l: Show the logs for a containers
+    -s: Stop all containers
+    -r: Remove all containers
+    -u: Update containers at start
+    -h: Displays this help message
+EOF
+)
+
+_update_at_start_flag=0
 
 _wait_until_healthy() {
     local _container=${1:-}
@@ -136,14 +163,43 @@ _send_complete() {
 }
 
 _docker_compose() {
+    local _compose_file="$_default_compose_config_home/$_default_compose_config_file"
+    echo "Executing Docker Compose: $_compose_file" >&2
+
+    cd "$_default_compose_config_home" && docker compose -f $_default_compose_config_file $*
+
+    if [ -n "$_default_compose_service_port" ]; then
+        local _port="$( grep -oE "'[0-9]+:$_default_compose_service_port'" "$_compose_file" | grep -oE "[0-9]+" | head -1 )"
+        [ -n "$_port" ] && echo "Connect at $_port ($_default_compose_service_name)" >&2
+    fi
+}
+
+_update_containers() {
     echo >&2
-    echo "Define a '_docker_compose' function in the script" >&2
+    echo "Define a '_update_containers' function in the script" >&2
     echo >&2
-    echo "_docker_compose() {" >&2
-    echo "    <ENV_VAR>=<value> \\" >&2
-    echo "        docker compose -f <docker_compose_file> $*" >&2
+    echo "_update_containers() {" >&2
+    echo "    _wait_until_healthy <service_main>" >&2
+    echo "    _update_container <service_main>" >&2
+    echo "    _update_container <service_dep>" >&2
+    echo "    _wait_until_healthy <service_main>" >&2
     echo "}" >&2
     exit 1
+}
+
+_start_compose() {
+    echo "Starting $_default_main_service..." >&2
+
+    local _up_services="${_default_compose_up_services[@]}"
+    _docker_compose up $_default_compose_up_options $_up_services
+
+    if [ $_update_at_start_flag -eq 1 ]; then
+        _update_containers
+    fi
+
+    echo >&2
+    echo "$0:compose/start"
+    _send_complete
 }
 
 _stop_compose() {
@@ -293,4 +349,41 @@ _logs_compose_service() {
     else
         exit 1
     fi
+}
+
+_default_get_opts() {
+    while getopts ":iktlsruh" opt; do
+        case "$opt" in
+            i)
+                _run_compose_service
+                ;;
+            k)
+                _stop_compose_service
+                ;;
+            t)
+                _terminal_compose_service
+                ;;
+            l)
+                _logs_compose_service
+                ;;
+            s)
+                _stop_compose
+                ;;
+            r)
+                _remove_compose
+                ;;
+            u)
+                _update_at_start_flag=1
+                ;;
+            h)
+                [[ $(type -t __usage_page) == function ]] && __usage_page
+                ;;
+        esac
+    done
+    OPTIND=1
+}
+
+_default_entrypoint() {
+    _default_get_opts $@
+    _start_compose
 }

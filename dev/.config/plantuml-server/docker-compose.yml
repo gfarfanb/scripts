@@ -1,0 +1,8 @@
+services:
+
+  plantuml-server:
+    image: plantuml/plantuml-server:jetty
+    container_name: plantuml-server
+    ports:
+      - '12424:8080'
+    restart: unless-stopped

@@ -4,72 +4,23 @@ SOURCEDIR=$(pwd); BASEDIR=$(dirname $0); cd $BASEDIR
 . $SCRIPTS_HOME/.libs/env-vars
 
 _require_var PLANTUML_MCP_CONFIG_HOME
-_require_var PLANTUML_MCP_COMPOSE_FILE
 
 __usage_page() {
     cat << EOF
-Starts PlanUML MCP and the related services.
+Starts PlanUML MCP.
 
 Usage: $(basename $0) [<option>]*
 Option:
-    -i: Execute a container
-    -k: Kill a container
-    -t: Open the terminal for a containers
-    -l: Show the logs for a containers
-    -s: Stop all containers
-    -r: Remove all containers
-    -h: Displays this help message
+$_default_usage_desc_options
 EOF
     exit 0
 }
 
 . $SCRIPTS_HOME/dev/.libs/docker-fn
 
+_default_main_service="PlantUML MCP"
 _default_compose_service_name=plantuml-mcp
+_default_compose_config_home="$PLANTUML_MCP_CONFIG_HOME"
+_default_compose_up_services+=("plantuml-mcp")
 
-
-_docker_compose() {
-    echo "Executing docker compose: $PLANTUML_MCP_COMPOSE_FILE" >&2
-
-    cd "$PLANTUML_MCP_CONFIG_HOME" && docker compose -f $PLANTUML_MCP_COMPOSE_FILE $*
-
-    local _port="$( grep -oE "'[0-9]+:12423'" "$PLANTUML_MCP_CONFIG_HOME/$PLANTUML_MCP_COMPOSE_FILE" | grep -oE "[0-9]+" | head -1 )"
-    [ -n "$_port" ] && echo "Connect at $_port ($_default_compose_service_name)" >&2
-}
-
-_start_plantuml_mcp() {
-    echo "Starting PlantUML MCP..." >&2
-    _docker_compose up --build --force-recreate plantuml-mcp
-
-    _completed
-}
-
-_update_flag=0
-
-while getopts "iktlsrh" opt; do
-    case "$opt" in
-        i)
-            _run_compose_service
-            ;;
-        k)
-            _stop_compose_service
-            ;;
-        t)
-            _terminal_compose_service
-            ;;
-        l)
-            _logs_compose_service
-            ;;
-        s)
-            _stop_compose
-            ;;
-        r)
-            _remove_compose
-            ;;
-        h)
-            __usage_page
-            ;;
-    esac
-done
-
-_start_plantuml_mcp
+_default_entrypoint $@

@@ -1,0 +1,26 @@
+#! /usr/bin/env bash
+SOURCEDIR=$(pwd); BASEDIR=$(dirname $0); cd $BASEDIR
+
+. $SCRIPTS_HOME/.libs/env-vars
+
+_require_var PLANTUML_SERVER_CONFIG_HOME
+
+__usage_page() {
+    cat << EOF
+Starts PlanUML Server.
+
+Usage: $(basename $0) [<option>]*
+Option:
+$_default_usage_desc_options
+EOF
+    exit 0
+}
+
+. $SCRIPTS_HOME/dev/.libs/docker-fn
+
+_default_main_service="PlantUML Server"
+_default_compose_service_name=plantuml-server
+_default_compose_config_home="$PLANTUML_SERVER_CONFIG_HOME"
+_default_compose_up_services+=("plantuml-server")
+
+_default_entrypoint $@

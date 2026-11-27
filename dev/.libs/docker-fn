@@ -130,6 +130,11 @@ _terminal_container() {
     fi
 }
 
+_send_complete() {
+    [[ $(type -t _completed) == function ]] && _completed
+    exit 0
+}
+
 _docker_compose() {
     echo >&2
     echo "Define a '_docker_compose' function in the script" >&2
@@ -145,12 +150,14 @@ _stop_compose() {
     _docker_compose stop
     echo >&2
     echo "$0:compose/stop"
+    _send_complete
 }
 
 _remove_compose() {
     _docker_compose down
     echo >&2
     echo "$0:compose/down"
+    _send_complete
 }
 
 _get_current_compose_file() {
@@ -221,12 +228,31 @@ _select_compose_service() {
     echo $_service
 }
 
+_exists_compose_service() {
+    local _services=($( _docker_compose config --services ))
+    local _expected_service=${1:-}
+
+    _services=($( printf "%s\n" "${_services[@]}" | sort ))
+
+    for _services in "${_services[@]}"; do
+        if [ "$_service" = "$_expected_service" ]; then
+            local _container="$( docker ps -aq --filter "label=com.docker.compose.service=$_service" --all )"
+
+            if [ -n "$( docker ps -q -a -f id=$_container )" ]; then
+                echo "$_expected_service"
+                return
+            fi
+        fi
+    done
+}
+
 _run_compose_service() {
     local _service=$( _select_compose_service )
 
     if [ -n "$_service" ]; then
         _docker_compose run --rm "$_service"
         echo "$0:compose/run:$_service"
+        _send_complete
     else
         exit 1
     fi
@@ -238,6 +264,7 @@ _stop_compose_service() {
     if [ -n "$_service" ]; then
         _docker_compose stop "$_service"
         echo "$0:compose/stop:$_service"
+        _send_complete
     else
         exit 1
     fi
@@ -250,6 +277,7 @@ _terminal_compose_service() {
     if [ -n "$_service" ]; then
         _terminal_container "$_container"
         echo "$0:compose/terminal:$_service"
+        _send_complete
     else
         exit 1
     fi
@@ -261,6 +289,7 @@ _logs_compose_service() {
     if [ -n "$_service" ]; then
         _docker_compose logs -f "$_service"
         echo "$0:compose/logs:$_service"
+        _send_complete
     else
         exit 1
     fi

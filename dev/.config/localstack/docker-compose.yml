@@ -1,0 +1,28 @@
+services:
+
+  localstack:
+    image: localstack/localstack:3.4.0
+    privileged: true
+    container_name: localstack
+    ports:
+      - '4566:4566'
+      - '4510-4559:4510-4559'
+    environment:
+      SERVICES: s3,sqs,sns,es,kinesis,lambda,iam,dynamodb
+      DEBUG: 1
+      PERSISTNCE: 1
+      CLEAR_TMP_FOLDER: 0
+      GATEWAY_LISTEN: 0.0.0.0:4566
+      AWS_CBOR_DISABLE: true
+      S3_SKIP_SIGNATURE_VALIDATION: 1
+      S3_STATIC_KMS_KEY: 1
+    volumes:
+      - './ready.d:/etc/localstack/init/ready.d'
+      - '~/.localstack/state:/var/lib/localstack/state'
+      - '~/.localstack/cache:/var/lib/localstack/cache'
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 10s
+      retries: 10
+      start_period: 10s

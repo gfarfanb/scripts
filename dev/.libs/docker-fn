@@ -36,11 +36,13 @@ _default_usage_desc_options=$( cat << EOF
     -s: Stop all containers
     -r: Remove all containers
     -u: Update containers at start
+    -v: With '-s', also remove orphaned unnamed volumes
     -h: Displays this help message
 EOF
 )
 
 _update_at_start_flag=0
+_remove_volumes_at_stop_flag=0
 
 _wait_until_healthy() {
     local _container=${1:-}
@@ -202,8 +204,24 @@ _start_compose() {
     _send_complete
 }
 
+_remove_unnamed_volumes() {
+    local _volumes=($( docker volume ls -q | grep -E '^[a-f0-9]{64}$' ))
+
+    if [ ${#_volumes[@]} -gt 0 ]; then
+        echo >&2
+        echo "Removing ${#_volumes[@]} unnamed volume(s) ..." >&2
+        docker volume rm "${_volumes[@]}"
+        echo "Unnamed volume(s) removed!" >&2
+    fi
+}
+
 _stop_compose() {
     _docker_compose stop
+
+    if [ $_remove_volumes_at_stop_flag -eq 1 ]; then
+        _remove_unnamed_volumes
+    fi
+
     echo >&2
     echo "$0:compose/stop"
     _send_complete
@@ -374,6 +392,9 @@ _default_get_opts() {
                 ;;
             u)
                 _update_at_start_flag=1
+                ;;
+            v)
+                _remove_volumes_at_stop_flag=1
                 ;;
             h)
                 [[ $(type -t __usage_page) == function ]] && __usage_page

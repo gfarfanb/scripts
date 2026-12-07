@@ -1,0 +1,16 @@
+services:
+
+  gitea-server:
+    image: docker.gitea.com/gitea:28.4.0
+    container_name: gitea-server
+    restart: always
+    volumes:
+      - ~/.gitea:/data
+      - '/etc/timezone:/etc/tmezone:ro'
+      - '/etc/localtime:/etc/localtime:ro'
+    ports:
+      - '13000:3000'
+      - '222:22'
+    environment:
+      USER_UID: 1000
+      USER_GID: 1000

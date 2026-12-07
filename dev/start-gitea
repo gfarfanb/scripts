@@ -1,0 +1,77 @@
+#! /usr/bin/env bash
+SOURCEDIR=$(pwd); BASEDIR=$(dirname $0); cd $BASEDIR
+
+. $SCRIPTS_HOME/.libs/env-vars
+
+_require_var GITEA_CONFIG_HOME
+
+__usage_page() {
+    cat << EOF
+Starts Gitea Server.
+
+Usage: $(basename $0) [<option>]*
+Option:
+    -d: Create a dump
+$_default_usage_desc_options
+EOF
+    exit 0
+}
+
+. $SCRIPTS_HOME/dev/.libs/docker-fn
+
+_default_main_service="Gitea"
+_default_compose_service_name=gitea-server
+_default_compose_config_home="$GITEA_CONFIG_HOME"
+_default_compose_up_services+=("gitea-server")
+
+_create_dump() {
+    local _service="$_default_compose_service_name"
+    local _container=$( _get_compose_container "$_service" )
+
+    if [ -z "$_container" ]; then
+        echo "Container not found for service: $_service" >&2
+        _stopped
+    fi
+
+    echo "Creating dump of $_service [$_container]..." >&2
+
+    local _user=$( docker exec "$_container" sh -c "sed -n 's/^RUN_USER *= *//p' /data/gitea/conf/app.ini" )
+    local _dump_path="/gitea/home"
+    local _temp_dir="/data$_dump_path/dump-tmp"
+    local _file="/data$_dump_path/gitea-dump-$(date +%Y%m%d).zip"
+
+    docker exec -u "$_user" "$_container" mkdir -p "$_temp_dir"
+
+    if ! docker exec -u "$_user" -w "$_temp_dir" "$_container" \
+            /usr/local/bin/gitea dump -c /data/gitea/conf/app.ini -t "$_temp_dir" --file "$_file"; then
+        echo "Dump of $_service [$_container] failed!" >&2
+        _stopped
+    fi
+
+    local _source=$( docker inspect "$_container" --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}' )
+    _source=$_source$_dump_path
+
+    if [ -z "$_source" ]; then
+        echo "Unable to resolve host path for /data" >&2
+        _stopped
+    fi
+
+    mv "$_source/$( basename "$_file" )" "$HOME/"
+    docker exec -u "$_user" "$_container" rm -rf "$_temp_dir"
+
+    echo "Dump created: $_source/$( basename "$_file" )" >&2
+
+    _completed
+}
+
+_default_get_opts $@
+
+while getopts "d" opt; do
+    case "$opt" in
+        d)
+            _create_dump
+            ;;
+    esac
+done
+
+_start_compose
